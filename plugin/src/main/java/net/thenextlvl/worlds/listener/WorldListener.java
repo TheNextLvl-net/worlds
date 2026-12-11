@@ -45,7 +45,17 @@ public final class WorldListener implements Listener {
         migrateLegacyWorlds();
         plugin.getWorldRegistry().entrySet()
                 .filter(entry -> entry.getValue().enabled())
+                .filter(entry -> isDimensionAllowed(entry.getKey()))
                 .forEach(entry -> loadLevel(entry.getKey(), entry.getValue()));
+    }
+
+    /**
+     * Respects {@code allow-nether} ({@code server.properties}) and {@code allow-end} ({@code bukkit.yml})
+     * for the vanilla nether and end, which would otherwise be loaded by Worlds regardless of these settings.
+     */
+    private boolean isDimensionAllowed(final Key key) {
+        if (key.equals(Dimension.THE_NETHER.key()) && !plugin.getServer().getAllowNether()) return false;
+        return !key.equals(Dimension.THE_END.key()) || plugin.getServer().getAllowEnd();
     }
 
     private void registerEntryPermission(final World world) {

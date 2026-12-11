@@ -450,6 +450,8 @@ public final class WorldsPlugin extends JavaPlugin implements PluginAccess, Worl
 
     @Override
     public Optional<World> getPortalTarget(final World world, final PortalType type) {
+        if (type == PortalType.ENDER && !getServer().getAllowEnd()) return Optional.empty();
+        if (type == PortalType.NETHER && !getServer().getAllowNether()) return Optional.empty();
         return levelView.getTarget(world, type);
     }
 
