@@ -1,5 +1,6 @@
 import io.papermc.hangarpublishplugin.model.Platforms
 import net.minecrell.pluginyml.bukkit.BukkitPluginDescription
+import net.minecrell.pluginyml.paper.PaperPluginDescription
 
 plugins {
     id("com.gradleup.shadow") version "9.6.1"
@@ -8,8 +9,13 @@ plugins {
     id("io.papermc.hangar-publish-plugin") version "0.1.4"
 }
 
+repositories {
+    maven("https://repo.bg-software.com/repository/api/")
+}
+
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.1.2.build.+")
+    compileOnly("com.bgsoftware:SuperiorSkyblockAPI:2026.2")
     testImplementation("io.papermc.paper:paper-api:26.1.2.build.+")
     implementation(project(":api"))
 
@@ -55,6 +61,14 @@ paper {
     website = "https://thenextlvl.net/docs/worlds"
     authors = listOf("NonSwag")
     foliaSupported = true
+
+    serverDependencies {
+        register("SuperiorSkyblock2") {
+            required = false
+            load = PaperPluginDescription.RelativeLoadOrder.OMIT
+            joinClasspath = true
+        }
+    }
 
     permissions {
         register("worlds.admin") {
