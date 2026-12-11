@@ -19,6 +19,7 @@ import net.thenextlvl.worlds.event.WorldBackupRestoreEvent;
 import net.thenextlvl.worlds.event.WorldDeleteEvent;
 import net.thenextlvl.worlds.event.WorldRegenerateEvent;
 import net.thenextlvl.worlds.generator.GeneratorView;
+import net.thenextlvl.worlds.hook.ExternalPortalHandlers;
 import net.thenextlvl.worlds.listener.PluginListener;
 import net.thenextlvl.worlds.listener.PortalListener;
 import net.thenextlvl.worlds.listener.TeleportListener;
@@ -68,6 +69,7 @@ public final class WorldsPlugin extends JavaPlugin implements PluginAccess, Worl
     private final PaperLevelView levelView = versionHandler.foliaSupport()
             .<PaperLevelView>map(support -> new FoliaLevelView(this, support))
             .orElseGet(() -> new PaperLevelView(this));
+    private final ExternalPortalHandlers externalPortalHandlers = new ExternalPortalHandlers(this);
     private final LegacyWorldRegistry legacyWorldRegistry = new LegacyWorldRegistry(this);
     private final ModernWorldRegistry modernWorldRegistry = new ModernWorldRegistry(this);
     private final SimpleWorldRegistry worldRegistry = new SimpleWorldRegistry(this);
@@ -242,6 +244,11 @@ public final class WorldsPlugin extends JavaPlugin implements PluginAccess, Worl
     @Override
     public boolean isRunningFolia() {
         return RUNNING_FOLIA;
+    }
+
+    @Override
+    public boolean isPortalHandledExternally(final World world) {
+        return externalPortalHandlers.isHandledExternally(world);
     }
 
     @Override

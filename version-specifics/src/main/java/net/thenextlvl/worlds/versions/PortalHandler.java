@@ -71,6 +71,7 @@ public abstract class PortalHandler<T> implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onNetherPortalEnter(final EntityPortalEnterEvent event) {
         if (!event.getPortalType().equals(PortalType.NETHER)) return;
+        if (plugin.isPortalHandledExternally(event.getEntity().getWorld())) return;
 
         event.setCancelled(true);
 

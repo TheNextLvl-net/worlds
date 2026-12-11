@@ -31,6 +31,7 @@ public class PortalListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityPortal(final EntityPortalReadyEvent event) {
+        if (plugin.isPortalHandledExternally(event.getEntity().getWorld())) return;
         plugin.getPortalTarget(event.getEntity().getWorld(), event.getPortalType())
                 .ifPresentOrElse(event::setTargetWorld, () -> event.setTargetWorld(null));
     }
@@ -43,6 +44,7 @@ public class PortalListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityPortalEnter(final EntityPortalEnterEvent event) {
         if (!event.getPortalType().equals(PortalType.ENDER)) return;
+        if (plugin.isPortalHandledExternally(event.getEntity().getWorld())) return;
 
         event.setCancelled(true);
 
