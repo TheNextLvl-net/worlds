@@ -173,7 +173,9 @@ final class SimpleLevel implements Level {
                 .seed(world.getSeed())
                 .key(world.key())
                 .dimension(access.getDimension(world))
-                .seed(world.getSeed());
+                .generator(access.getWorldRegistry().get(world.key())
+                        .map(WorldRegistry.Entry::generator)
+                        .orElse(null));
     }
 
     static final class Builder implements Level.Builder {

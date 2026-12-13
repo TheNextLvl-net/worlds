@@ -4,6 +4,7 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import io.papermc.paper.FeatureHooks;
 import io.papermc.paper.math.Rotation;
@@ -60,6 +61,7 @@ import net.thenextlvl.worlds.Level;
 import net.thenextlvl.worlds.WorldOperationException;
 import net.thenextlvl.worlds.event.WorldFolderMigrateEvent;
 import net.thenextlvl.worlds.generator.GeneratorType;
+import net.thenextlvl.worlds.preset.Preset;
 import net.thenextlvl.worlds.versions.PluginAccess;
 import net.thenextlvl.worlds.versions.VersionHandler;
 import org.bukkit.FeatureFlag;
@@ -501,18 +503,38 @@ public final class SimpleVersionHandler extends VersionHandler {
         final var generator = handle.getChunkSource().getGenerator();
         return switch (generator) {
             case final DebugLevelSource debugLevelSource -> GeneratorType.DEBUG;
-            case final FlatLevelSource flatLevelSource -> GeneratorType.FLAT;
+            case final FlatLevelSource flatLevelSource -> getFlatGeneratorType(handle, flatLevelSource);
             case final NoiseBasedChunkGenerator noiseGenerator -> {
                 if (noiseGenerator.stable(NoiseGeneratorSettings.LARGE_BIOMES))
                     yield GeneratorType.LARGE_BIOMES;
                 if (noiseGenerator.stable(NoiseGeneratorSettings.AMPLIFIED))
                     yield GeneratorType.AMPLIFIED;
-                if (noiseGenerator.getBiomeSource() instanceof FixedBiomeSource)
-                    yield GeneratorType.SINGLE_BIOME;
+                if (noiseGenerator.getBiomeSource() instanceof final FixedBiomeSource fixedBiomeSource)
+                    yield getSingleBiomeGeneratorType(fixedBiomeSource);
                 yield GeneratorType.NORMAL;
             }
             default -> GeneratorType.NORMAL;
         };
+    }
+
+    private GeneratorType getFlatGeneratorType(final ServerLevel level, final FlatLevelSource source) {
+        try {
+            final var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+            return FlatLevelGeneratorSettings.CODEC.encodeStart(ops, source.settings()).result()
+                    .filter(JsonElement::isJsonObject)
+                    .map(json -> Preset.fromJson(json.getAsJsonObject()))
+                    .<GeneratorType>map(GeneratorType.FLAT::with)
+                    .orElse(GeneratorType.FLAT);
+        } catch (final RuntimeException e) {
+            return GeneratorType.FLAT;
+        }
+    }
+
+    private GeneratorType getSingleBiomeGeneratorType(final FixedBiomeSource source) {
+        return source.possibleBiomes().stream().findFirst()
+                .flatMap(Holder::unwrapKey)
+                .<GeneratorType>map(key -> GeneratorType.SINGLE_BIOME.with(fromIdentifier(key.identifier())))
+                .orElse(GeneratorType.SINGLE_BIOME);
     }
 
     @Override
