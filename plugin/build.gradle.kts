@@ -23,7 +23,7 @@ dependencies {
     implementation("net.thenextlvl:i18n:2.0.0")
     implementation("net.thenextlvl:nbt:4.3.6")
 
-    implementation("dev.faststats.metrics:bukkit:0.32.1")
+    implementation("dev.faststats.metrics:bukkit:0.33.0")
     implementation("org.bstats:bstats-bukkit:3.2.1")
 }
 
