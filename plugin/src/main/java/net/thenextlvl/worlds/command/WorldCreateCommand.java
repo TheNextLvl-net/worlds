@@ -10,6 +10,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.registry.RegistryKey;
+import io.papermc.paper.registry.TypedKey;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.thenextlvl.worlds.Dimension;
@@ -149,7 +150,7 @@ final class WorldCreateCommand extends BrigadierCommand {
             final GeneratorType generatorType
     ) {
         return tryGetArgument(context, "preset", Preset.class).<GeneratorType>map(GeneratorType.FLAT::with)
-                .or(() -> tryGetArgument(context, "biome", Key.class).map(GeneratorType.SINGLE_BIOME::with))
+                .or(() -> tryGetArgument(context, "biome", TypedKey.class).map(key -> GeneratorType.SINGLE_BIOME.with(key.key())))
                 .orElse(generatorType);
     }
 }

@@ -118,14 +118,17 @@ final class WorldBackupListCommand extends SimpleCommand {
             final var months = weeks / 4;
             final var years = months / 12;
 
+            final var time = years >= 1 ? years : months >= 1 ? months : weeks >= 1 ? weeks : days >= 1 ? days : hours >= 1 ? hours : minutes >= 1 ? minutes : seconds;
+            final var unit = years >= 1 ? 0 : months >= 1 ? 1 : weeks >= 1 ? 2 : days >= 1 ? 3 : hours >= 1 ? 4 : minutes >= 1 ? 5 : 6;
+
             return new TagResolver[]{
                     Placeholder.parsed("tree", last ? "└" : "├"),
                     Placeholder.parsed("backup", backup.name()),
                     Placeholder.parsed("world", world),
                     Formatter.number("size", gb >= 1 ? gb : mb >= 1 ? mb : kb >= 1 ? kb : bytes),
                     Formatter.choice("unit", gb >= 1 ? 0 : mb >= 1 ? 1 : kb >= 1 ? 2 : 3),
-                    Formatter.number("time", years >= 1 ? years : months >= 1 ? months : weeks >= 1 ? weeks : days >= 1 ? days : hours >= 1 ? hours : minutes >= 1 ? minutes : seconds),
-                    Formatter.choice("timeunit", years >= 1 ? 0 : months >= 1 ? 1 : weeks >= 1 ? 2 : days >= 1 ? 3 : hours >= 1 ? 4 : minutes >= 1 ? 5 : 6),
+                    Formatter.number("time", time),
+                    Formatter.choice("timeunit", unit * 2 + (time == 1 ? 0 : 1)),
             };
         }
 

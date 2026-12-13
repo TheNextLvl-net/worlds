@@ -73,8 +73,10 @@ final class WorldBackupPruneCommand extends SimpleCommand {
         final var years = months / 12;
 
         final var combined = new TagResolver[resolvers.length + 2];
-        combined[0] = Formatter.number("time", years >= 1 ? years : months >= 1 ? months : weeks >= 1 ? weeks : days >= 1 ? days : hours >= 1 ? hours : minutes >= 1 ? minutes : seconds);
-        combined[1] = Formatter.choice("timeunit", years >= 1 ? 0 : months >= 1 ? 1 : weeks >= 1 ? 2 : days >= 1 ? 3 : hours >= 1 ? 4 : minutes >= 1 ? 5 : 6);
+        final var time = years >= 1 ? years : months >= 1 ? months : weeks >= 1 ? weeks : days >= 1 ? days : hours >= 1 ? hours : minutes >= 1 ? minutes : seconds;
+        final var unit = years >= 1 ? 0 : months >= 1 ? 1 : weeks >= 1 ? 2 : days >= 1 ? 3 : hours >= 1 ? 4 : minutes >= 1 ? 5 : 6;
+        combined[0] = Formatter.number("time", time);
+        combined[1] = Formatter.choice("timeunit", unit * 2 + (time == 1 ? 0 : 1));
         System.arraycopy(resolvers, 0, combined, 2, resolvers.length);
         return combined;
     }

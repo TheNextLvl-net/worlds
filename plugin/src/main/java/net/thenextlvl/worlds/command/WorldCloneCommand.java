@@ -8,6 +8,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.thenextlvl.worlds.WorldRegistry;
 import net.thenextlvl.worlds.WorldsPlugin;
 import net.thenextlvl.worlds.command.argument.CommandOptionsArgument;
 import net.thenextlvl.worlds.command.argument.KeyArgument;
@@ -54,6 +55,9 @@ final class WorldCloneCommand extends SimpleCommand {
         plugin.clone(world, builder -> {
             options.getArgument("key", Key.class).ifPresent(builder::key);
         }, options.getArgument("full", Boolean.class).orElse(true)).thenAccept(clone -> {
+            final var generator = plugin.getWorldRegistry().get(world.key())
+                    .map(WorldRegistry.Entry::generator).orElse(null);
+            plugin.getWorldRegistry().registerIfAbsent(clone.key(), plugin.getDimension(clone), true, generator);
             if (sender instanceof final Player player) player.teleportAsync(clone.getSpawnLocation(), COMMAND);
             plugin.bundle().sendMessage(sender, "world.clone.success", placeholder);
         }).exceptionally(throwable -> {

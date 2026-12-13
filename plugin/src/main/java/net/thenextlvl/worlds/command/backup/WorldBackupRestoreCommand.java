@@ -74,7 +74,10 @@ final class WorldBackupRestoreCommand extends SimpleCommand {
             final var backup = optional.orElse(null);
 
             if (backup == null) {
-                plugin.bundle().sendMessage(context.getSource().getSender(), "world.backup.list.empty",
+                if (name.isPresent()) plugin.bundle().sendMessage(context.getSource().getSender(), "world.backup.not-found",
+                        Placeholder.parsed("world", world.key().asString()),
+                        Placeholder.parsed("backup", name.get()));
+                else plugin.bundle().sendMessage(context.getSource().getSender(), "world.backup.list.empty",
                         Placeholder.parsed("world", world.key().asString()));
                 return;
             }

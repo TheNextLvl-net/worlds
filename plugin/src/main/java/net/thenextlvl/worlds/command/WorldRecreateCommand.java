@@ -66,7 +66,7 @@ final class WorldRecreateCommand extends SimpleCommand {
         final var options = tryGetArgument(context, "options", CommandOptionsArgument.Options.class)
                 .orElseGet(CommandOptionsArgument.Options::new);
 
-        final var builder = Level.copy(world);
+        final var builder = Level.copy(world).generatorType(plugin.handler().getGeneratorType(world));
 
         options.getArgument("bonus-chest", Boolean.class).ifPresent(builder::bonusChest);
         options.getArgument("dimension", Dimension.class).ifPresent(builder::dimension);
@@ -83,6 +83,7 @@ final class WorldRecreateCommand extends SimpleCommand {
 
         plugin.bundle().sendMessage(sender, "world.recreate", placeholder);
         level.create().thenAccept(recreated -> {
+            plugin.getWorldRegistry().registerIfAbsent(level.key(), level.getDimension(), true, level.getGenerator().orElse(null));
             plugin.bundle().sendMessage(sender, "world.recreate.success", placeholder);
             if (!(sender instanceof final Entity entity)) return;
             entity.teleportAsync(recreated.getSpawnLocation(), COMMAND);
