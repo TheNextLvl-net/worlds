@@ -1,6 +1,5 @@
 package net.thenextlvl.worlds.command;
 
-import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -72,6 +71,10 @@ final class WorldUnloadCommand extends SimpleCommand {
             final var message = success ? "world.unload.success" : "world.unload.failed";
             plugin.bundle().sendMessage(context.getSource().getSender(), message,
                     Placeholder.parsed("world", world.key().asString()));
+        }).exceptionally(throwable -> {
+            CommandFailureHandler.handle(plugin, context.getSource().getSender(), throwable,
+                    Placeholder.parsed("world", world.key().asString()));
+            return null;
         });
         return Command.SINGLE_SUCCESS;
     }
