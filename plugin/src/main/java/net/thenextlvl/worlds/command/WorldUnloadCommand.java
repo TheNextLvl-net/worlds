@@ -64,10 +64,9 @@ final class WorldUnloadCommand extends SimpleCommand {
                     if (!success) player.kick(plugin.bundle().component("world.unload.kicked", player));
                 }))
                 .toArray(CompletableFuture[]::new)
-        ).thenCompose(ignored -> {
-            plugin.getWorldRegistry().setEnabled(world.key(), false);
-            return plugin.unload(world, true);
-        }).thenAccept(success -> {
+        ).thenCompose(ignored -> plugin.unload(world, true)).thenAccept(success -> {
+            final var registry = plugin.getWorldRegistry();
+            if (success && registry.isRegistered(world.key())) registry.setEnabled(world.key(), false);
             final var message = success ? "world.unload.success" : "world.unload.failed";
             plugin.bundle().sendMessage(context.getSource().getSender(), message,
                     Placeholder.parsed("world", world.key().asString()));
@@ -76,6 +75,6 @@ final class WorldUnloadCommand extends SimpleCommand {
                     Placeholder.parsed("world", world.key().asString()));
             return null;
         });
-        return Command.SINGLE_SUCCESS;
+        return SINGLE_SUCCESS;
     }
 }
