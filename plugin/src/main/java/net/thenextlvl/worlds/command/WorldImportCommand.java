@@ -22,6 +22,7 @@ import net.thenextlvl.worlds.command.suggestion.WorldPathKeyImportSuggestionProv
 import net.thenextlvl.worlds.generator.Generator;
 import net.thenextlvl.worlds.generator.GeneratorType;
 import net.thenextlvl.worlds.preset.Preset;
+import net.thenextlvl.worlds.view.PaperLevelView;
 import org.bukkit.entity.Entity;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -30,6 +31,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.concurrent.CompletableFuture;
 
 import static org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.COMMAND;
 
@@ -87,25 +89,31 @@ final class WorldImportCommand extends SimpleCommand {
                 .generatorType(GeneratorType.FLAT.with(Preset.THE_VOID))
                 .ignoreLevelData(true);
 
+        final Transfer transfer;
         try {
-            tryGetArgument(context, "path", String.class)
+            transfer = tryGetArgument(context, "path", String.class)
                     .map(this::resolveSource)
-                    .ifPresent(path -> prepareSource(path, builder));
+                    .map(path -> prepareSource(path, builder))
+                    .orElse(null);
         } catch (final RuntimeException e) {
             CommandFailureHandler.handle(plugin, sender, e, placeholder);
             return 0;
         }
         final var build = builder.build();
-        plugin.getWorldRegistry().register(build, true);
 
         plugin.bundle().sendMessage(sender, "world.import", placeholder);
 
-        build.create().thenAccept(level -> {
+        final var copied = transfer != null ? CompletableFuture.runAsync(transfer::copy) : CompletableFuture.<Void>completedFuture(null);
+        copied.thenCompose(ignored -> build.create()).thenAccept(level -> {
+            plugin.getWorldRegistry().registerIfAbsent(build.key(), build.getDimension(), true, build.getGenerator().orElse(null));
+            if (transfer != null) CompletableFuture.runAsync(transfer::complete);
             plugin.bundle().sendMessage(sender, "world.import.success",
                     Placeholder.parsed("world", level.key().asString()));
             if (!(sender instanceof final Entity entity)) return;
             entity.teleportAsync(level.getSpawnLocation(), COMMAND);
         }).exceptionally(throwable -> {
+            if (transfer != null && plugin.getServer().getWorld(build.key()) == null)
+                CompletableFuture.runAsync(transfer::revert);
             CommandFailureHandler.handle(plugin, sender, throwable, placeholder);
             return null;
         });
@@ -120,7 +128,7 @@ final class WorldImportCommand extends SimpleCommand {
                 : plugin.getServer().getWorldContainer().toPath().resolve(path);
     }
 
-    private void prepareSource(final Path input, final Level.Builder builder) {
+    private @Nullable Transfer prepareSource(final Path input, final Level.Builder builder) {
         final var source = input.toAbsolutePath().normalize();
         if (!Files.isDirectory(source)) throw new WorldOperationException(
                 WorldOperationException.Reason.WORLD_NOT_FOUND
@@ -134,16 +142,15 @@ final class WorldImportCommand extends SimpleCommand {
         if (Files.isRegularFile(source.resolve("level.dat"))
                 || Files.isRegularFile(source.resolve("level.dat_old"))) {
             final var legacyName = source.getFileName().toString();
-            prepareLegacySource(source, legacyName);
             builder.legacyName(legacyName);
-            return;
+            return prepareLegacySource(source, legacyName);
         }
 
         if (!Files.isDirectory(source.resolve("region"))) {
             throw new WorldOperationException(WorldOperationException.Reason.WORLD_NOT_FOUND).path(source);
         }
 
-        prepareManagedSource(source, target);
+        return prepareTransfer(source, target);
     }
 
     private void ensureNotLoaded(final Path source) {
@@ -166,33 +173,39 @@ final class WorldImportCommand extends SimpleCommand {
         }
     }
 
-    private void prepareManagedSource(final Path source, final Path target) {
-        if (!source.equals(target)) try {
-            Files.createDirectories(target.getParent());
-            if (isInServerRoot(source)) Files.move(source, target);
-            else plugin.levelView().copyDirectory(source, target, null);
-        } catch (final IOException e) {
-            throw new WorldOperationException(WorldOperationException.Reason.INTERNAL_ERROR, e).path(target);
-        }
-    }
-
-    private void prepareLegacySource(final Path source, final String legacyName) {
+    private @Nullable Transfer prepareLegacySource(final Path source, final String legacyName) {
         final var target = plugin.getServer().getWorldContainer().toPath()
                 .resolve(legacyName).toAbsolutePath().normalize();
-        if (source.equals(target)) return;
         ensureTargetAvailable(source, target);
+        return prepareTransfer(source, target);
+    }
 
-        try {
-            Files.createDirectories(target.getParent());
-            if (isInServerRoot(source)) Files.move(source, target);
-            else plugin.levelView().copyDirectory(source, target, null);
-        } catch (final IOException e) {
-            throw new WorldOperationException(WorldOperationException.Reason.INTERNAL_ERROR, e).path(target);
-        }
+    private @Nullable Transfer prepareTransfer(final Path source, final Path target) {
+        if (source.equals(target)) return null;
+        return new Transfer(plugin.levelView(), source, target, isInServerRoot(source));
     }
 
     private boolean isInServerRoot(final Path source) {
         final var root = plugin.getServer().getWorldContainer().toPath().toAbsolutePath().normalize();
         return source.startsWith(root);
+    }
+
+    private record Transfer(PaperLevelView view, Path source, Path target, boolean move) {
+        void copy() {
+            try {
+                Files.createDirectories(target.getParent());
+                view.copyDirectory(source, target, null, move);
+            } catch (final IOException e) {
+                throw new WorldOperationException(WorldOperationException.Reason.INTERNAL_ERROR, e).path(target);
+            }
+        }
+
+        void complete() {
+            if (move) view.delete(source);
+        }
+
+        void revert() {
+            view.delete(target);
+        }
     }
 }

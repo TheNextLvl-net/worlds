@@ -452,7 +452,7 @@ public class PaperLevelView {
 
         return full ? saveAsync(world, true).thenCompose(ignored -> {
             try {
-                copyDirectory(world.getWorldPath(), clone.getDirectory(), event.getFileFilter());
+                copyDirectory(world.getWorldPath(), clone.getDirectory(), event.getFileFilter(), false);
                 return clone.create();
             } catch (final IOException e) {
                 return CompletableFuture.failedFuture(new WorldOperationException(
@@ -462,7 +462,7 @@ public class PaperLevelView {
         }) : copyGeneratorSettings(world, levelBuilder, clone).thenCompose(ignored -> clone.create());
     }
 
-    public void copyDirectory(final Path source, final Path destination, @Nullable final BiPredicate<Path, BasicFileAttributes> filter) throws IOException {
+    public void copyDirectory(final Path source, final Path destination, @Nullable final BiPredicate<Path, BasicFileAttributes> filter, final boolean keepMetadata) throws IOException {
         Files.walkFileTree(source, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(final Path path, final BasicFileAttributes attributes) throws IOException {
@@ -473,7 +473,7 @@ public class PaperLevelView {
 
             @Override
             public FileVisitResult visitFile(final Path path, final BasicFileAttributes attributes) throws IOException {
-                if (SKIP_FILES.contains(path.getFileName().toString())) return FileVisitResult.CONTINUE;
+                if (!keepMetadata && SKIP_FILES.contains(path.getFileName().toString())) return FileVisitResult.CONTINUE;
                 if (filter != null && !filter.test(path, attributes)) return FileVisitResult.CONTINUE;
                 Files.copy(path, destination.resolve(source.relativize(path)));
                 return FileVisitResult.CONTINUE;
