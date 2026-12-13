@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,14 +64,14 @@ public final class SimpleWorldRegistry implements WorldRegistry {
     public void register(final Key key, final Dimension dimension, final boolean enabled, @Nullable final Generator generator) {
         final var entry = entries.putIfAbsent(key, new Entry(dimension, enabled, generator));
         if (entry != null) throw new IllegalStateException("World is already registered: " + key);
-        save();
+        persist(key, entries.get(key));
     }
 
     @Override
     public boolean registerIfAbsent(final Key key, final Dimension dimension, final boolean enabled, @Nullable final Generator generator) {
         final var entry = entries.putIfAbsent(key, new Entry(dimension, enabled, generator));
         if (entry != null) return false;
-        save();
+        persist(key, entries.get(key));
         return true;
     }
 
@@ -83,13 +84,13 @@ public final class SimpleWorldRegistry implements WorldRegistry {
     public void setEnabled(final Key key, final boolean enabled) {
         final var entry = entries.computeIfPresent(key, (ignored, current) -> current.withEnabled(enabled));
         if (entry == null) throw new IllegalStateException("World is not registered: " + key);
-        save();
+        persist(key, entry);
     }
 
     @Override
     public void unregister(final Key key) {
         entries.remove(key);
-        save();
+        persist(key, null);
     }
 
     @SuppressWarnings("PatternValidation")
@@ -121,23 +122,35 @@ public final class SimpleWorldRegistry implements WorldRegistry {
         }
     }
 
-    private void save() {
-        try (final var output = NBTOutputStream.create(path)) {
-            final var root = CompoundTag.builder();
-            entries.forEach((key, entry) -> {
-                final var compound = CompoundTag.builder()
-                        .put("enabled", entry.enabled())
-                        .put("dimension", entry.dimension().key().asString());
-                if (entry.generator() != null) {
-                    compound.put("generator", entry.generator().asString());
-                }
-                root.put(key.asString(), compound.build());
-            });
+    /**
+     * Writes a single entry to disk, or removes it if {@code entry} is {@code null}.
+     * <p>
+     * Only the given entry is changed, all other persisted entries are kept as they are,
+     * so changes made before the registry was {@link #read() read} don't overwrite it.
+     */
+    private synchronized void persist(final Key key, @Nullable final Entry entry) {
+        try {
+            final var root = new LinkedHashMap<String, Tag>();
+            if (Files.isRegularFile(path)) try (final var input = NBTInputStream.create(path)) {
+                input.readTag().forEach(root::put);
+            }
+            if (entry != null) root.put(key.asString(), serialize(entry));
+            else root.remove(key.asString());
             Files.createDirectories(path.getParent());
-            output.writeTag(null, root.build());
+            try (final var output = NBTOutputStream.create(path)) {
+                output.writeTag(null, CompoundTag.of(root));
+            }
         } catch (final Exception e) {
-            plugin.getComponentLogger().warn("Failed to write managed worlds to {}", path, e);
+            plugin.getComponentLogger().warn("Failed to write managed world {} to {}", key, path, e);
         }
+    }
+
+    private CompoundTag serialize(final Entry entry) {
+        final var compound = CompoundTag.builder()
+                .put("enabled", entry.enabled())
+                .put("dimension", entry.dimension().key().asString());
+        if (entry.generator() != null) compound.put("generator", entry.generator().asString());
+        return compound.build();
     }
 
     @SuppressWarnings("PatternValidation")
