@@ -1,0 +1,39 @@
+name: Publish
+on:
+  release:
+    types: [ prereleased, released ]
+permissions:
+  contents: read
+jobs:
+  publish:
+    name: Publish to ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Repository
+            task: publish
+          - target: Modrinth
+            task: modrinth
+          - target: Hangar
+            task: publishAllPublicationsToHangar
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v7
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Publish to ${{ matrix.target }}
+        env:
+          CHANGELOG: ${{ github.event.release.body }}
+          FASTSTATS_TOKEN: ${{ secrets.FASTSTATS_TOKEN }}
+          HANGAR_API_TOKEN: ${{ secrets.HANGAR_API_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          REPOSITORY_TOKEN: ${{ secrets.REPOSITORY_TOKEN }}
+          REPOSITORY_USER: ${{ secrets.REPOSITORY_USER }}
+        run: ./gradlew ${{ matrix.task }}
