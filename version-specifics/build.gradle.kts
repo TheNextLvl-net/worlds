@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
     compileOnly("dev.faststats.metrics:bukkit:0.33.1")
-    compileOnly("io.papermc.paper:paper-api:26.1.2.build.+")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.278.+")
     compileOnly(project(":api"))
 }
 
